@@ -15,6 +15,9 @@ const emojis = [
     'penguin-dance-67'
 ];
 
+const PENGUIN_API = 'https://penguin.sjsharivker.workers.dev/api'
+const KEYWORD = 'penguin'
+
 let botUserId: string | undefined;
 
 function getEmojis(exclude: string): string[] {
@@ -25,6 +28,18 @@ function getEmojis(exclude: string): string[] {
     }
     return pool.slice(0, 3);
 
+}
+interface PenguinResponse {
+    img: string;
+    species?: string;
+}
+
+async function fetchPenguin(): Promise<{ img: string; species: string}> {
+    const url = new URL(PENGUIN_API);
+    
+    const res = await fetch(url);
+    const data = (await res.json()) as Partial<PenguinResponse>;
+    return { img: data.img ?? 'error', species: data.species ?? 'error'};
 }
 
 (async () => {
@@ -49,6 +64,29 @@ function getEmojis(exclude: string): string[] {
             }))
         )
     });
+
+    app.message(KEYWORD, async ({ message, say, logger }) => {
+        const thread_ts = message.ts;
+
+        try {
+            const { img, species } = await fetchPenguin();
+            const altText = `A ${species} penguin`;
+
+            await say({
+                text: `🐧 ${altText}`,
+                thread_ts,
+                blocks: [
+                    {
+                        type: 'image',
+                        image_url: img,
+                        alt_text: altText,
+                    }
+                ]
+            })
+        } catch (err) {
+            logger.error("Couldn't post penguin picture", err);
+        }
+    })
 
     const auth = await app.client.auth.test();
     botUserId = auth.user_id;
